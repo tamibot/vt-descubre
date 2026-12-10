@@ -253,6 +253,17 @@ details.extra .campo:first-of-type{margin-top:1rem}
         </select>
         <span class="err">Elige una opción.</span>
       </div>
+      <!-- 10-dic (Sheilla): sin esto no sabía si quien reserva por la web es bariátrica. Llena «Tipo de paciente» en el portal. -->
+      <fieldset class="campo" id="c-cirugia" style="border:0;padding:0;margin:0 0 1rem">
+        <legend style="font-size:.95rem">¿Te operaste o te vas a operar para bajar de peso?</legend>
+        <div class="chips" id="ops-cirugia"></div>
+        <span class="err" id="err-cirugia">Elige una opción.</span>
+      </fieldset>
+      <fieldset class="campo" id="c-proc" style="border:0;padding:0;margin:0 0 1rem" hidden>
+        <legend style="font-size:.95rem">¿Qué procedimiento?</legend>
+        <div class="chips" id="ops-proc"></div>
+        <span class="err" id="err-proc">Elige una opción.</span>
+      </fieldset>
       <fieldset class="campo" id="c-como" style="border:0;padding:0;margin:0">
         <legend style="font-size:.95rem">¿Cómo llegaste a la Lic. Vanessa?</legend>
         <div class="chips" id="ops-como"></div>
@@ -415,6 +426,10 @@ const HORAS_PARA_REAGENDAR = 48;   // política de Sheilla: cambios con 48 h de 
 
 const COMO_LLEGO = ['Instagram', 'TikTok', 'Me recomendó alguien',
                     'Facebook', 'Google', 'Mi médico me derivó', 'Otro'];
+
+const CIRUGIA = ['No', 'Me voy a operar', 'Ya me operé'];
+// El flujo «VT · Reserva de cita → Kommo» traduce estos textos a «Tipo de paciente»: si cambian aquí, cambiar allá.
+const PROCEDIMIENTO = ['Manga gástrica', 'Bypass', 'Balón gástrico', 'Otro o no sé'];
 
 const CRM = 'https://primary-production-9caaf.up.railway.app/webhook/reservar-vt';
 const AGENDA_TOMADA = 'https://primary-production-9caaf.up.railway.app/webhook/agenda-vt';
@@ -723,6 +738,15 @@ document.addEventListener('click', async e => {
 
 $('#ops-como').innerHTML = COMO_LLEGO.map(c => `
   <label class="op"><input type="radio" name="como" value="${c}"><span>${c}</span></label>`).join('');
+const chips = (n, l) => l.map(c => `
+  <label class="op"><input type="radio" name="${n}" value="${c}"><span>${c}</span></label>`).join('');
+$('#ops-cirugia').innerHTML = chips('cirugia', CIRUGIA);
+$('#ops-proc').innerHTML = chips('proc', PROCEDIMIENTO);
+$('#ops-cirugia').addEventListener('change', e => {
+  $('#err-cirugia').style.display = 'none';
+  $('#c-proc').hidden = e.target.value === 'No';
+});
+$('#ops-proc').addEventListener('change', () => { $('#err-proc').style.display = 'none'; });
 $('#ops-como').addEventListener('change', e => {
   $('#err-como').style.display = 'none';
   $('#campo-quien').hidden = e.target.value !== 'Me recomendó alguien';
@@ -775,6 +799,10 @@ $('#f').addEventListener('submit', async e => {
         doc = $('#documento'), nac = $('#nacimiento');
   const faltaDonde = !cita.modalidad, faltaCuando = !cita.dia || !cita.hora, faltaPago = !cita.pago;
   const faltaComo = !$('[name=como]:checked');
+  const cir = $('[name=cirugia]:checked')?.value, proc = $('[name=proc]:checked')?.value;
+  const faltaCirugia = !cir, faltaProc = Boolean(cir) && cir !== 'No' && !proc;
+  $('#err-cirugia').style.display = faltaCirugia ? 'block' : 'none';
+  $('#err-proc').style.display = faltaProc ? 'block' : 'none';
   $('#err-como').style.display = faltaComo ? 'block' : 'none';
   $('#err-donde').style.display  = faltaDonde ? 'block' : 'none';
   $('#err-cuando').style.display = faltaCuando ? 'block' : 'none';
@@ -787,12 +815,12 @@ $('#f').addEventListener('submit', async e => {
     marcar(nac, !nac.value),
     marcar($('#objetivo'), esMenor(nac.value) && $('#objetivo').value.trim().length < 3),
     marcar($('#sexo'), !$('#sexo').value),
-  ].every(Boolean) && !faltaComo && !faltaDonde && !faltaCuando && !faltaPago;
+  ].every(Boolean) && !faltaCirugia && !faltaProc && !faltaComo && !faltaDonde && !faltaCuando && !faltaPago;
   if (!ok){
     // Al primer hueco, no al principio: subir a la cabecera obliga a buscar
     // qué falta en una página que ya es larga.
     (document.querySelector('.malo') ||
-     (faltaComo ? $('#c-como') : faltaDonde ? $('#b-donde') : faltaCuando ? $('#b-cuando') : $('#b-pago')))
+     (faltaCirugia ? $('#c-cirugia') : faltaProc ? $('#c-proc') : faltaComo ? $('#c-como') : faltaDonde ? $('#b-donde') : faltaCuando ? $('#b-cuando') : $('#b-pago')))
       .scrollIntoView({ behavior:'smooth', block:'center' });
     return;
   }
@@ -819,6 +847,8 @@ $('#f').addEventListener('submit', async e => {
     ruc: $('#ruc').value.trim(),
     como_llego: $('[name=como]:checked')?.value || '',
     sexo: $('#sexo').value,
+    bariatrico: cir === 'No' ? 'No' : 'Sí',
+    cirugia: cir === 'No' ? 'No' : `${cir} · ${proc}`,
     referido_por: $('#quien').value.trim(),
     pagina: location.href,
     utm_source: q.get('utm_source') || '', utm_medium: q.get('utm_medium') || '',
@@ -882,10 +912,10 @@ if (new URLSearchParams(location.search).get('selftest')){
   });
   // Solo tres campos obligatorios: si alguien agrega un `required` más, la
   // pantalla vuelve a ser el formulario largo que se acaba de deshacer.
-  // Cinco: nombre, WhatsApp, correo, DNI y fecha de nacimiento. Los dos
-  // últimos los pidió Vanessa para la historia clínica y el comprobante.
+  // Seis: nombre, WhatsApp, correo, DNI, fecha de nacimiento (Vanessa, historia
+  // clínica y comprobante) y sexo (Sheilla, 19-nov).
   const req = $$('#f [required]').map(x => x.id || x.name);
-  if (req.length !== 5) f.push(`pide ${req.length} campos obligatorios: ${req}`);
+  if (req.length !== 6) f.push(`pide ${req.length} campos obligatorios: ${req}`);
   // Los días cerrados no se ofrecen en ninguna modalidad.
   CERRADO.forEach(([a, b]) => {
     Object.keys(AGENDA).forEach(m => {
