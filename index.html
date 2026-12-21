@@ -803,6 +803,11 @@ function pintarGracias(){
 }
 
 /* ---------- resultado ---------- */
+// 21-dic: los precios se cambian en el portal (Más → Precios). Estos son el respaldo si no responde.
+const PRECIOS = { cp:240, cv:200, c2p:440, c2v:380, vtp:880, vts:800, vtv:700, bp:1100, bv:870, ep:1100, es:990, ev:870, dp:390, dv:340, fp:520, fv:340 };
+const pr = k => 'S/' + Number(PRECIOS[k]).toLocaleString('en-US');
+fetch('https://primary-production-9caaf.up.railway.app/webhook/agenda-vt', { signal: AbortSignal.timeout(6000) }).then(r => r.json())
+  .then(d => { for (const k in PRECIOS) if (Number(d.precios?.[k]) > 0) PRECIOS[k] = Number(d.precios[k]); }).catch(() => {});
 function recomendar(l){
   const cond = l.condicion || 'Ninguna';
   const obj = l.objetivo || '';
@@ -812,16 +817,16 @@ function recomendar(l){
   // Lima o Callao. Antes se miraba `ciudad`, que ya no existe.
   const cerca = l.estado === 'Lima' || l.estado === 'Callao';
   const presencial = mod.startsWith('Presencial') || (mod === 'Cualquiera' && cerca);
-  const cita = presencial ? 'Cita presencial · S/240' : 'Cita virtual · S/200';
+  const cita = presencial ? `Cita presencial · ${pr('cp')}` : `Cita virtual · ${pr('cv')}`;
   const paquete = {plan: presencial ? 'Paquete Vane Tello presencial' : 'Paquete Vane Tello virtual',
-                   precio: presencial ? 'S/880' : 'S/700', citas: '4 citas y 4 planes en 6 semanas'};
+                   precio: presencial ? pr('vtp') : pr('vtv'), citas: '4 citas y 4 planes en 6 semanas'};
   let perfil, plan, icono, porque, precio, cierre, citas = '', extra = '', control = true;
   const icoCita = presencial ? 'brand/Cita-unica-presencial.png' : 'brand/Cita-unica-virtual.png';
 
   if (cond === 'Cirugía bariátrica' || obj === 'Cirugía bariátrica'){
     perfil = 'Acompañamiento bariátrico';
     plan = presencial ? 'Paquete bariátrico presencial' : 'Paquete bariátrico virtual';
-    precio = presencial ? 'S/1,100' : 'S/870';
+    precio = presencial ? pr('bp') : pr('bv');
     citas = '5 citas, una al mes'; control = false;
     cierre = 'Empecemos por tu primera cita';
     icono = 'brand/Paquete-Bariatrico.png';
@@ -829,24 +834,24 @@ function recomendar(l){
   } else if (cond === 'Embarazo o lactancia' || obj === 'Embarazo o lactancia'){
     perfil = 'Nutrición en embarazo';
     plan = presencial ? 'Paquete embarazo presencial' : 'Paquete embarazo virtual';
-    precio = presencial ? 'S/1,100' : 'S/870';
-    citas = '5 citas'; extra = 'También hay paquete semipresencial por S/990.';
+    precio = presencial ? pr('ep') : pr('ev');
+    citas = '5 citas'; extra = `También hay paquete semipresencial por ${pr('es')}.`;
     cierre = 'Reservemos tu primera consulta';
     icono = 'brand/Paquete-Embarazo.png';
     porque = 'Aquí no se trata de bajar de peso, sino de cubrir requerimientos tuyos y del bebé en cada trimestre.';
   } else if (obj === 'Pareja o familia'){
     perfil = 'Plan para dos o para tu familia';
     plan = presencial ? 'Promoción 2 personas presencial' : 'Promoción 2 personas virtual';
-    precio = presencial ? 'S/390' : 'S/340';
+    precio = presencial ? pr('dp') : pr('dv');
     citas = 'mismo día, turnos seguidos'; control = false;
-    extra = presencial ? 'Para 3 personas de tu familia hay un paquete familiar por S/520.' : 'Para 3 personas de tu familia hay un paquete familiar por S/340.';
+    extra = presencial ? `Para 3 personas de tu familia hay un paquete familiar por ${pr('fp')}.` : `Para 3 personas de tu familia hay un paquete familiar por ${pr('fv')}.`;
     cierre = 'Empecemos juntos';
     icono = icoCita;
     porque = 'Comer mejor es más fácil en compañía: recetas base comunes con un plan adaptado a cada persona.';
   } else if (cond === 'Digestiva (colon, gastritis, reflujo)' || obj === 'Problemas digestivos'){
     perfil = 'Enfoque digestivo y microbiota';
     ({plan, precio} = paquete); citas = paquete.citas;
-    extra = presencial ? 'También hay un paquete de 2 citas presenciales por S/440.' : 'También hay un paquete de 2 citas virtuales por S/380.';
+    extra = presencial ? `También hay un paquete de 2 citas presenciales por ${pr('c2p')}.` : `También hay un paquete de 2 citas virtuales por ${pr('c2v')}.`;
     cierre = 'Ordenemos tus síntomas por fases';
     icono = icoCita;
     porque = 'Los síntomas digestivos se ordenan por fases: primero calmamos, después reintroducimos. Por eso conviene consulta + control.';
@@ -854,7 +859,7 @@ function recomendar(l){
     // Quien solo averigua ve una cita suelta; los paquetes se mencionan debajo.
     perfil = 'Primer paso, sin apuro';
     plan = presencial ? 'Cita presencial' : 'Cita virtual';
-    precio = presencial ? 'S/240' : 'S/200';
+    precio = presencial ? pr('cp') : pr('cv');
     extra = 'Si después quieres seguimiento, también tenemos paquetes.';
     cierre = 'Una sola consulta, sin compromiso';
     icono = icoCita;
@@ -868,10 +873,10 @@ function recomendar(l){
   } else if (obj === 'Ganar masa muscular'){
     perfil = 'Composición corporal';
     if (presencial){
-      plan = 'Paquete Vane Tello semipresencial'; precio = 'S/800';
+      plan = 'Paquete Vane Tello semipresencial'; precio = pr('vts');
       citas = '2 citas presenciales con evaluación SECA y 2 virtuales';
     } else {
-      plan = 'Paquete Vane Tello virtual'; precio = 'S/700';
+      plan = 'Paquete Vane Tello virtual'; precio = pr('vtv');
       citas = '4 citas y 4 planes en 6 semanas; tú registras tus medidas y medimos tu evolución';
     }
     cierre = 'Midamos de dónde partes';

@@ -127,10 +127,10 @@
     <b>Estas recetas le sirven a cualquiera. Tu plan, no.</b><br>
     Depende de tus horarios, de lo que te gusta, de tu presupuesto y de dónde estás
     partiendo. Eso lo vemos en consulta — presencial en Miraflores o virtual por Zoom,
-    desde S/200.
+    desde <span data-cv>S/200</span>.
   </div>
   <div class="acciones" style="justify-content:center">
-    <a class="btn btn-s" id="g-cita" href="reservar.html">Ver horarios · desde S/200</a>
+    <a class="btn btn-s" id="g-cita" href="reservar.html">Ver horarios · desde <span data-cv>S/200</span></a>
   </div>
 </div></section>
 
@@ -219,5 +219,6 @@ if (new URLSearchParams(location.search).get('selftest')){
   document.title = (fallos.length ? '❌ ' + fallos.length : '✅ selftest OK') + ' · recetas';
 }
 </script>
+<script>/* precio desde el portal */fetch('https://primary-production-9caaf.up.railway.app/webhook/agenda-vt').then(r => r.json()).then(d => { const v = Number(d.precios?.cv); if (v > 0) document.querySelectorAll('[data-cv]').forEach(x => { x.textContent = 'S/' + v.toLocaleString('en-US'); }); }).catch(() => {});</script>
 </body>
 </html>

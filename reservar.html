@@ -172,7 +172,7 @@ details.extra .campo:first-of-type{margin-top:1rem}
         <label class="tarj"><input type="radio" name="profesional" value="Lic. Vanessa Tello" checked>
           <span id="prof-card"><b>Lic. Vanessa Tello</b><small>Presencial y virtual · CNP 5788</small></span></label>
       </div>
-      <button class="mas" type="button" id="cambiar-profesional">¿Prefieres atenderte con otra nutricionista de nuestro equipo? <span>Ver cita virtual desde S/120</span></button>
+      <button class="mas" type="button" id="cambiar-profesional">¿Prefieres atenderte con otra nutricionista de nuestro equipo? <span data-desde-jr>Ver cita virtual desde S/120</span></button>
     </div>
 
     <div class="bloque" id="b-donde">
@@ -463,13 +463,36 @@ function recargoDe(){
 const totalAPagar = () => (cita.precio || 0) + recargoDe();
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 
+/* 21-dic: los precios se cambian en el portal (Más → Precios) y llegan con la
+   agenda. Los de arriba son el respaldo si no responde. «Familiar estándar»
+   queda fuera: la web y el portal tienen precios distintos y falta que Vanessa
+   diga cuál vale. */
+const CLAVE_PRECIO = { 'Cita presencial':'cp', 'Cita virtual':'cv', '2 citas presenciales':'c2p', '2 citas virtuales':'c2v', 'Paquete VT presencial':'vtp', 'Paquete VT virtual':'vtv',
+  'Paquete bariátrico presencial':'bp', 'Paquete bariátrico virtual':'bv', 'Integral nutricional presencial':'ip', 'Integral nutricional virtual':'iv', 'Embarazo presencial':'ep', 'Embarazo virtual':'ev',
+  'Promo dos personas presencial':'dp', 'Promo dos personas virtual':'dv', 'Ximena · Cita virtual':'jr', 'Ximena · Paquete bariátrico':'bjr' };
+function aplicarPrecios(p){
+  const de = n => { const v = Number(p?.[CLAVE_PRECIO[n]]); return v > 0 ? v : null; };
+  PRIMERA.Presencial.precio = de('Cita presencial') || PRIMERA.Presencial.precio;
+  PRIMERA.Virtual.precio = de('Cita virtual') || PRIMERA.Virtual.precio;
+  PRIMERA_XIMENA.Virtual.precio = de('Ximena · Cita virtual') || PRIMERA_XIMENA.Virtual.precio;
+  for (const lista of [...Object.values(OTROS), ...Object.values(OTROS_XIMENA)]) for (const o of lista) {
+    o[2] = de(o[1]) || o[2];
+    const suelta = /^2 citas p/.test(o[1]) ? PRIMERA.Presencial.precio : /^2 citas v/.test(o[1]) ? PRIMERA.Virtual.precio : 0;
+    if (suelta) o[3] = suelta * 2 > o[2] ? `Ahorras ${soles(suelta * 2 - o[2])}` : 'Dos citas en un solo pago';
+  }
+  document.querySelectorAll('[data-desde-jr]').forEach(x => { x.textContent = `Ver cita virtual desde ${soles(PRIMERA_XIMENA.Virtual.precio)}`; });
+  const elegida = document.querySelector('[name=opcion]:checked')?.value;
+  pintarPrimera(); if (!$('#otras').hidden) pintarOtras();
+  if (elegida) { const x = [...document.querySelectorAll('[name=opcion]')].find(i => i.value === elegida); if (x) { x.checked = true; x.dispatchEvent(new Event('change', { bubbles: true })); } }
+}
+
 /* Qué horas ya están ocupadas. Sale del calendario de Kommo, el mismo que mira
    Vanessa: si ella bloquea una hora a mano, acá deja de ofrecerse. La agenda
    falla cerrada: una página sin horarios es recuperable por WhatsApp; dos citas
    cruzadas no lo son. */
 fetch(AGENDA_TOMADA, { signal: AbortSignal.timeout(5000) })
   .then(r => { if (!r.ok) throw new Error('Agenda no disponible'); return r.json(); })
-  .then(d => { if (!d.disponibles || typeof d.disponibles!=='object') throw new Error('Oferta de agenda incompleta'); disponibles=d.disponibles; tomadas = new Set(d.ocupadas || []); agendaCargada = true; pintarCalendario(); pintarHoras(); })
+  .then(d => { if (!d.disponibles || typeof d.disponibles!=='object') throw new Error('Oferta de agenda incompleta'); disponibles=d.disponibles; tomadas = new Set(d.ocupadas || []); try { aplicarPrecios(d.precios); } catch (e) { console.error(e); } agendaCargada = true; pintarCalendario(); pintarHoras(); })
   .catch(() => { agendaCargada = true; agendaError = true; pintarCalendario(); pintarHoras(); });
 
 function marcar(el, mal){
@@ -683,7 +706,7 @@ function seleccionarProfesional(nombre){
     : '<b>Lic. Vanessa Tello</b><small>Presencial y virtual · CNP 5788</small>';
   $('#cambiar-profesional').innerHTML = nombre === 'Ximena Mere'
     ? '← Volver a Vanessa Tello'
-    : '¿Prefieres atenderte con otra nutricionista de nuestro equipo? <span>Ver cita virtual desde S/120</span>';
+    : '¿Prefieres atenderte con otra nutricionista de nuestro equipo? <span data-desde-jr>Ver cita virtual desde ' + soles(PRIMERA_XIMENA.Virtual.precio) + '</span>';
   $('#otras').hidden = true; $('#ver-mas').textContent = 'Vengo en familia o quiero varias citas';
   pintarPrimera();
   $('#cal-caja').classList.add('apagado'); $('#cal-aviso').hidden = false;
