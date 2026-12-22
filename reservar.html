@@ -374,7 +374,7 @@ const OTROS = {
     ['Nuevos servicios', 'Integral nutricional presencial', 500, '1 cita + 3 planes'],
     ['Nuevos servicios', 'Embarazo presencial', 1100, '5 citas'],
     ['Promociones', 'Promo dos personas presencial', 390, 'Atención para dos personas'],
-    ['En familia', 'Familiar estándar presencial', 480, '2 adultos y 1 niño · 1 cita y 1 plan familiar'],
+    ['En familia', 'Familiar estándar presencial', 520, '2 adultos y 1 niño · 1 cita y 1 plan familiar'],
   ],
   'Virtual': [
     ['Más de una cita', '2 citas virtuales', 380, 'Ahorras S/20'],
@@ -384,7 +384,7 @@ const OTROS = {
     ['Nuevos servicios', 'Integral nutricional virtual', 450, '1 cita + 3 planes'],
     ['Nuevos servicios', 'Embarazo virtual', 870, '5 citas'],
     ['Promociones', 'Promo dos personas virtual', 340, 'Atención para dos personas'],
-    ['En familia', 'Familiar estándar virtual', 400, '2 adultos y 1 niño · 1 cita y 1 plan familiar'],
+    ['En familia', 'Familiar estándar virtual', 340, '2 adultos y 1 niño · 1 cita y 1 plan familiar'],
   ],
 };
 
@@ -402,11 +402,11 @@ const OTROS_XIMENA = {
    y un "PENDIENTE" a la vista es peor que las dos cosas — parece rota. */
 const PAGOS = [
   { id:'yape', nombre:'Yape', icono:'📱',
-    datos:{ 'Número':'991 137 288', 'A nombre de':'PENDIENTE — confirmar titular' } },
+    datos:{ 'Número':'991 137 288', 'A nombre de':'María Vanessa Tello Maffey' } },
   { id:'transferencia', nombre:'Transferencia BCP', icono:'🏦',
-    datos:{ 'Cuenta soles':'PENDIENTE — número de cuenta',
-            'CCI':'PENDIENTE — código interbancario',
-            'A nombre de':'PENDIENTE — titular' } },
+    datos:{ 'Cuenta corriente soles':'1949289321023',
+            'CCI':'00219400928932102394',
+            'A nombre de':'VATEMA EIRL · RUC 20607698733' } },
   // Confirmado por Vanessa: con tarjeta es 5 % más, y el link se envía DESPUÉS
   // de reservar. El recargo se calcula y se muestra — que la persona lo
   // descubra al recibir el link es como se pierde una reserva ya hecha.
@@ -464,12 +464,11 @@ const totalAPagar = () => (cita.precio || 0) + recargoDe();
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 
 /* 21-dic: los precios se cambian en el portal (Más → Precios) y llegan con la
-   agenda. Los de arriba son el respaldo si no responde. «Familiar estándar»
-   queda fuera: la web y el portal tienen precios distintos y falta que Vanessa
-   diga cuál vale. */
+   agenda. Los de arriba son el respaldo si no responde. Familiar: S/520 y S/340,
+   confirmado por Vanessa el 21-dic. */
 const CLAVE_PRECIO = { 'Cita presencial':'cp', 'Cita virtual':'cv', '2 citas presenciales':'c2p', '2 citas virtuales':'c2v', 'Paquete VT presencial':'vtp', 'Paquete VT virtual':'vtv',
   'Paquete bariátrico presencial':'bp', 'Paquete bariátrico virtual':'bv', 'Integral nutricional presencial':'ip', 'Integral nutricional virtual':'iv', 'Embarazo presencial':'ep', 'Embarazo virtual':'ev',
-  'Promo dos personas presencial':'dp', 'Promo dos personas virtual':'dv', 'Ximena · Cita virtual':'jr', 'Ximena · Paquete bariátrico':'bjr' };
+  'Promo dos personas presencial':'dp', 'Promo dos personas virtual':'dv', 'Familiar estándar presencial':'fp', 'Familiar estándar virtual':'fv', 'Ximena · Cita virtual':'jr', 'Ximena · Paquete bariátrico':'bjr' };
 function aplicarPrecios(p){
   const de = n => { const v = Number(p?.[CLAVE_PRECIO[n]]); return v > 0 ? v : null; };
   PRIMERA.Presencial.precio = de('Cita presencial') || PRIMERA.Presencial.precio;
