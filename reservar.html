@@ -346,7 +346,7 @@ const AGENDA = {
   'Presencial': { dias: { 2: MAR_JUE, 4: MAR_JUE },
                   donde: 'Clínica Avendaño · Leonidas Avendaño 116, Miraflores' },
   'Virtual':    { dias: { 1: LUNES, 2: MAR_JUE, 3: MIERCOLES, 4: MAR_JUE },
-                  donde: 'Por Zoom — el enlace llega con la confirmación' },
+                  donde: 'Por Google Meet: el enlace llega a tu correo' },
 };
 const aMin = h => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
 const aHora = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -362,7 +362,7 @@ const PRIMERA = {
                   // "Evaluación de composición corporal" no le dice nada a quien no
                   // es del rubro. Lo que sí le dice algo es qué va a saber de sí misma.
                   incluye: 'Tu plan + medimos grasa, músculo y grasa visceral — no solo el peso' },
-  'Virtual':    { precio: 200, donde: 'Por Zoom, desde donde estés', cuando: 'Lunes a jueves',
+  'Virtual':    { precio: 200, donde: 'Por Google Meet, desde donde estés', cuando: 'Lunes a jueves',
                   incluye: 'Tu plan de alimentación, igual de personalizado' },
 };
 
@@ -391,7 +391,7 @@ const OTROS = {
 };
 
 const PRIMERA_XIMENA = {
-  'Virtual': { precio: 120, donde: 'Por Zoom, desde donde estés', cuando: 'Agenda virtual',
+  'Virtual': { precio: 120, donde: 'Por videollamada, desde donde estés', cuando: 'Agenda virtual',
                incluye: 'Con una nutricionista de nuestro equipo, bajo la supervisión de la Lic. Vanessa Tello' },
 };
 const OTROS_XIMENA = {

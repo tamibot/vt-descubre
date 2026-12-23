@@ -376,7 +376,7 @@ footer img{width:170px;opacity:.9}
       <fieldset class="campo">
         <legend>¿Cómo prefieres atenderte?</legend>
         <div class="ops g2">
-          <label class="op"><input type="radio" name="modalidad" value="Virtual (Zoom)" required><span>Virtual, por Zoom</span></label>
+          <label class="op"><input type="radio" name="modalidad" value="Virtual (Zoom)" required><span>Virtual, por videollamada</span></label>
           <label class="op"><input type="radio" name="modalidad" value="Presencial (Miraflores)"><span>Presencial en Miraflores</span></label>
           <label class="op"><input type="radio" name="modalidad" value="Cualquiera"><span>La que haya antes</span></label>
         </div>
@@ -913,9 +913,9 @@ function pintarResultado(){
   $('#r-cierre').textContent = r.cierre || '¿Lo vemos juntas?';
   $('#r-icono').src = r.icono;
   const presencial = lead.modalidad === 'Presencial (Miraflores)' || (lead.modalidad === 'Cualquiera' && (lead.estado === 'Lima' || lead.estado === 'Callao'));
-  const donde = /semipresencial/.test(r.plan) ? 'Semipresencial: las citas presenciales son en la Clínica Avendaño, en Miraflores (martes y jueves); las demás, por Zoom.'
+  const donde = /semipresencial/.test(r.plan) ? 'Semipresencial: las citas presenciales son en la Clínica Avendaño, en Miraflores (martes y jueves); las demás, por videollamada.'
     : presencial ? 'Presencial, en la Clínica Avendaño en Miraflores (martes y jueves).'
-    : 'Virtual por Zoom, desde donde estés.';
+    : 'Virtual por videollamada, desde donde estés.';
   $('#r-plan-por').textContent = donde + (r.citas ? ` Son ${r.citas}.` : '') + (r.extra ? ' ' + r.extra : '');
   const alt = $('#r-alt'); alt.textContent = r.alt; alt.hidden = !r.alt;
   $('#r-incluye').innerHTML = r.incluye.map(t => `<li>${t}</li>`).join('');
