@@ -493,8 +493,8 @@ function aplicarPrecios(p){
    cruzadas no lo son. */
 fetch(AGENDA_TOMADA, { signal: AbortSignal.timeout(5000) })
   .then(r => { if (!r.ok) throw new Error('Agenda no disponible'); return r.json(); })
-  .then(d => { if (!d.disponibles || typeof d.disponibles!=='object') throw new Error('Oferta de agenda incompleta'); disponibles=d.disponibles; tomadas = new Set(d.ocupadas || []); try { aplicarPrecios(d.precios); } catch (e) { console.error(e); } agendaCargada = true; pintarCalendario(); pintarHoras(); })
-  .catch(() => { agendaCargada = true; agendaError = true; pintarCalendario(); pintarHoras(); });
+  .then(d => { if (!d.disponibles || typeof d.disponibles!=='object') throw new Error('Oferta de agenda incompleta'); disponibles=d.disponibles; tomadas = new Set(d.ocupadas || []); agendaCargada = true; try { aplicarPrecios(d.precios); } catch (e) { console.error(e); } agendaCargada = true; pintarCalendario(); pintarHoras(); })
+  .catch(() => { agendaCargada = true; agendaError = true; mesVista = new Date(hoyLima().getFullYear(), hoyLima().getMonth(), 1); pintarCalendario(); pintarHoras(); });
 
 function marcar(el, mal){
   const c = el.closest('.campo') || el.closest('.bloque');
@@ -502,10 +502,12 @@ function marcar(el, mal){
   return !mal;
 }
 function normalizarTel(v){
+  // De otro país: con + o 00 adelante. Así un celular peruano incompleto no pasa por extranjero.
+  const ext = /^\s*(\+|00)/.test(String(v || ''));
   const d = String(v || '').replace(/\D/g, '').replace(/^0+/, '');
   if (/^9\d{8}$/.test(d)) return '+51' + d;
   if (/^519\d{8}$/.test(d)) return '+' + d;
-  return d.length >= 8 && d.length <= 15 ? '+' + d : null;
+  return ext && !/^51/.test(d) && d.length >= 8 && d.length <= 15 ? '+' + d : null;
 }
 const correoOk = v => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(v || '').trim());
 
@@ -584,7 +586,7 @@ document.addEventListener('change', e => {
   $('#p2-donde') && ($('#p2-donde').textContent = AGENDA[cita.modalidad].donde);
   mesVista = new Date(hoyLima().getFullYear(), hoyLima().getMonth(), 1);
   irAlPrimerMesConEspacio();
-  pintarCalendario(); pintarHoras(); resumen();
+  pintarCalendario(); pintarHoras(); pintarPago(); resumen();
 });
 
 /* ---------- 3 · el calendario ---------- */
@@ -630,10 +632,20 @@ function mesTieneEspacio(m){
   return false;
 }
 function irAlPrimerMesConEspacio(){
+  const inicio = mesVista;
   for (let i = 0; i < MESES_VISTA; i++){
     if (mesTieneEspacio(mesVista)) return;
     mesVista = new Date(mesVista.getFullYear(), mesVista.getMonth() + 1, 1);
   }
+  mesVista = inicio;   // sin cupos (o sin agenda): no se salta a un mes vacío
+}
+// 26-dic: si no hay qué elegir, se dice por qué y qué hacer.
+function avisoAgenda(){
+  if (!cita.modalidad) return;
+  const wa = `<a href="https://wa.me/51991137288?text=${encodeURIComponent('Hola, quiero reservar una cita ' + cita.modalidad.toLowerCase() + '.')}" target="_blank" rel="noopener" style="font-weight:900;color:inherit">Escríbenos por WhatsApp</a>`;
+  const hay = Array.from({ length: MESES_VISTA + 1 }, (_, i) => new Date(hoyLima().getFullYear(), hoyLima().getMonth() + i, 1)).some(mesTieneEspacio);
+  const a = $('#cal-aviso'); a.hidden = hay && !agendaError;
+  a.innerHTML = !agendaCargada ? 'Cargando los horarios libres…' : agendaError ? `No pudimos cargar los horarios. ${wa} y te ayudamos a reservar.` : `Por ahora no hay horarios libres en esta modalidad. Prueba la otra o ${wa.replace('Escríbenos','escríbenos')}.`;
 }
 
 function pintarCalendario(){
@@ -659,7 +671,7 @@ function pintarCalendario(){
       class="${libre ? 'libre' : ''}${sel ? ' sel' : ''}"
       aria-label="${n} de ${MESES_ES[mesVista.getMonth()]}${libre ? '' : ', sin espacio'}">${n}</button>`;
   }
-  $('#cal-rej').innerHTML = wd + celdas;
+  $('#cal-rej').innerHTML = wd + celdas; avisoAgenda();
 }
 $('#cal-ant').addEventListener('click', () => {
   mesVista = new Date(mesVista.getFullYear(), mesVista.getMonth() - 1, 1); pintarCalendario();
@@ -733,7 +745,11 @@ $('#ops-pago').addEventListener('change', e => {
   cita.pago = p.nombre;
   $('#b-pago').classList.add('listo');
   $('#err-pago').style.display = 'none';
-  resumen();
+  pintarPago(); resumen();
+});
+// Se repinta también al cambiar de cita: el monto con tarjeta quedaba viejo.
+function pintarPago(){
+  const p = PAGOS.find(x => x.nombre === cita.pago); if (!p) return;
   // Lo confirmado se muestra acá mismo: es lo que hoy Sheilla copia y pega en
   // cada conversación. Lo que aún no está no se enseña a medias.
   const listos = Object.entries(p.datos).filter(([, v]) => !String(v).startsWith('PENDIENTE'));
@@ -750,7 +766,7 @@ $('#ops-pago').addEventListener('change', e => {
     }).join('') + `</dl>` : '') +
     (faltan ? `<p class="porwa">${listos.length ? 'El resto te' : 'Te'} lo mandamos
        por WhatsApp junto con la confirmación.</p>` : '') + `</div>`;
-});
+}
 
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-copiar]');
@@ -802,11 +818,16 @@ function resumen(){
   $('#politica').innerHTML = cita.precio
     ? `Tu horario queda apartado al enviar. Si no pagas en ${HORAS_PARA_PAGAR} horas vuelve a
        estar disponible. Puedes moverla una sola vez avisando con ${HORAS_PARA_REAGENDAR} horas
-       y dentro del mismo mes. No hay devolución de dinero.` : '';
+       y dentro del mismo mes. No hay devolución de dinero.
+       <b>¿Ya eres paciente?</b> Separas tu cita con el 25 %: escríbenos por WhatsApp y te confirmamos el monto.` : '';
 }
 $('#nacimiento').addEventListener('input', () => {
   $('#c-objetivo').hidden = !esMenor($('#nacimiento').value);
 });
+for (const ev of ['input', 'change']) document.addEventListener(ev, e => e.target.closest('.malo')?.classList.remove('malo'));
+// Lo que ya escribió en el test no se vuelve a pedir. Vive en la pestaña, nunca en la dirección.
+try { const y = JSON.parse(sessionStorage.getItem('vt_datos') || '{}'); for (const [id, v] of [['nombre', y.nombre], ['whatsapp', y.whatsapp], ['email', y.email]]) if (v && !$('#' + id).value) $('#' + id).value = v; } catch (e) {}
+$('#nacimiento').max = iso(hoyLima());
 $$('#b-datos input').forEach(i => i.addEventListener('input', () => {
   const lleno = $('#nombre').value.trim().split(/\s+/).length >= 2
     && normalizarTel($('#whatsapp').value) && correoOk($('#email').value)
@@ -836,16 +857,14 @@ $('#f').addEventListener('submit', async e => {
     marcar(t, !normalizarTel(t.value)),
     marcar(m, !correoOk(m.value)),
     marcar(doc, !/^\d{6,12}$/.test(doc.value.replace(/\D/g,''))),
-    marcar(nac, !nac.value),
+    marcar(nac, !nac.value || nac.value > iso(hoyLima()) || nac.value < '1915-01-01'),
     marcar($('#objetivo'), esMenor(nac.value) && $('#objetivo').value.trim().length < 3),
     marcar($('#sexo'), !$('#sexo').value),
   ].every(Boolean) && !faltaCirugia && !faltaProc && !faltaComo && !faltaDonde && !faltaCuando && !faltaPago;
   if (!ok){
-    // Al primer hueco, no al principio: subir a la cabecera obliga a buscar
-    // qué falta en una página que ya es larga.
-    (document.querySelector('.malo') ||
-     (faltaCirugia ? $('#c-cirugia') : faltaProc ? $('#c-proc') : faltaComo ? $('#c-como') : faltaDonde ? $('#b-donde') : faltaCuando ? $('#b-cuando') : $('#b-pago')))
-      .scrollIntoView({ behavior:'smooth', block:'center' });
+    // Al primer hueco según el orden de la página.
+    [...document.querySelectorAll('.malo, .err')].filter(x => x.offsetParent && getComputedStyle(x).display !== 'none')
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0]?.scrollIntoView({ behavior:'smooth', block:'center' });
     return;
   }
 
@@ -882,11 +901,12 @@ $('#f').addEventListener('submit', async e => {
     const respuesta = await fetch(CRM, {method:'POST', headers:{'Content-Type':'application/json'},
                       body: JSON.stringify(datos), signal: AbortSignal.timeout(60000)});
     const resultado = await respuesta.json();
-    if (!respuesta.ok || !resultado.ok) throw new Error(resultado.motivo || 'No se pudo apartar el horario.');
+    if (!respuesta.ok || !resultado.ok) throw Object.assign(new Error(resultado.motivo || ''), { motivo: resultado.motivo });
   } catch(err){
     boton.disabled = false; boton.textContent = 'Reservar cita';
-    const aviso = $('#reserva-error') || (() => { const p = document.createElement('p'); p.id = 'reserva-error'; p.setAttribute('role','alert'); boton.before(p); return p; })();
-    aviso.textContent = err.name === 'TimeoutError' ? 'La respuesta está tardando. Consulta con el equipo por WhatsApp antes de intentar otra reserva.' : (err.message || 'No se pudo completar la reserva. Intenta de nuevo o consulta por WhatsApp.');
+    const aviso = $('#reserva-error') || (() => { const p = document.createElement('p'); p.id = 'reserva-error'; p.setAttribute('role','alert'); p.style.cssText = 'background:#FDECEA;border:1px solid #E5A29B;color:#7A1F16;border-radius:12px;padding:1rem;margin:1rem 0'; $('#barra').before(p); return p; })();
+    aviso.textContent = err.motivo || 'No pudimos confirmar tu reserva. Antes de intentar otra vez, escríbenos por WhatsApp al 991 137 288 para revisar si quedó registrada.';
+    if (/horario|turno|hora/i.test(err.motivo || '')) { tomadas.add(cita.dia + 'T' + cita.hora); cita.hora = null; pintarCalendario(); pintarHoras(); resumen(); }
     aviso.scrollIntoView({ behavior:'smooth', block:'center' }); return;
   }
 

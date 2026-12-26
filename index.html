@@ -342,20 +342,6 @@ footer img{width:170px;opacity:.9}
   <!-- Debajo del pliegue: el video y el detalle. Quien ya se convenció llena arriba;
        quien necesita más, baja. -->
   <div class="wrap bajo">
-    <!-- TODO video: reemplazar este bloque por el iframe de YouTube o Vimeo cuando
-         Vane grabe el video. Sin autoplay: arranca cuando la persona le da play. -->
-    <div class="video" id="video">
-      <div class="video-marco">
-        <button class="video-play" type="button" aria-label="Reproducir el video de presentación">
-          <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
-            <path d="M8 5v14l11-7z" fill="currentColor"/>
-          </svg>
-        </button>
-        <span class="video-nota">Aquí va el video de Vane <b>(pendiente de grabar)</b></span>
-      </div>
-      <p class="video-pie">Un minuto contándote cómo funciona la consulta y qué recibes.</p>
-    </div>
-
     <ul class="entrega">
       <li><b>Tu perfil nutricional</b> — en qué punto estás y qué te está frenando</li>
       <li><b>La ruta recomendada</b> — qué plan y con qué frecuencia te conviene</li>
@@ -470,7 +456,7 @@ footer img{width:170px;opacity:.9}
     <div class="res-cta">
       <h2 style="font-size:clamp(1.5rem,3.6vw,2rem)" id="r-cierre">¿Lo vemos juntas?</h2>
       <p class="lead" style="font-size:1rem">Aquí tienes tu guía de recetas. Si quieres avanzar, reserva tu cita o escríbenos.</p>
-      <div class="acciones" style="justify-content:center;margin-bottom:.8rem"><a class="btn btn-p" href="recetas.html" target="_blank" rel="noopener">Ver mi guía: 10 cenas rápidas</a></div>
+      <div class="acciones" style="justify-content:center;margin-bottom:.8rem"><a class="btn btn-p" href="recetas.pdf" target="_blank" rel="noopener">Ver mi guía: 10 cenas rápidas</a></div>
       <div class="acciones" style="justify-content:center">
         <a class="btn btn-wa" id="r-wa" href="#" target="_blank" rel="noopener">Escribir al equipo por WhatsApp</a>
         <a class="btn btn-s" href="reservar.html">Reservar mi cita</a>
@@ -564,10 +550,11 @@ document.querySelectorAll('[data-ir]').forEach(b =>
 /* ---------- validación ---------- */
 // Perú: 9 dígitos que empiezan en 9. Fuera del Perú no se bloquea.
 function normalizarTel(valor){
+  const ext = /^\s*(\+|00)/.test(String(valor));
   const d = String(valor).replace(/\D/g, '');
   if (/^9\d{8}$/.test(d)) return '+51' + d;
   if (/^51 ?9\d{8}$/.test(d)) return '+' + d;
-  if (d.length >= 8 && d.length <= 15) return '+' + d;
+  if (ext && !/^(00)?51/.test(d) && d.length >= 8 && d.length <= 15) return '+' + d.replace(/^00/, '');
   return null;
 }
 function marcar(el, ok){
@@ -596,6 +583,7 @@ function paquete(etapa){
 }
 async function guardar(etapa){
   const payload = paquete(etapa);
+  try { sessionStorage.setItem('vt_datos', JSON.stringify({ nombre: payload.nombre, whatsapp: payload.whatsapp, email: payload.email })); } catch (e) {}
   if (!CRM_ENDPOINT){
     if (!leadId) leadId = 'local-' + Date.now();
     payload.leadId = leadId;
@@ -608,9 +596,11 @@ async function guardar(etapa){
     });
     const data = await r.json().catch(() => ({}));
     if (data.id && !leadId) leadId = data.id;
+    return r.ok;
   }catch(err){
     console.error('CRM no respondió en la etapa ' + etapa, err);
     localStorage.setItem('vt_funnel_fallo_' + Date.now(), JSON.stringify(payload));
+    return false;
   }
 }
 // Se va sin enviar: mandamos lo que haya con sendBeacon (no bloquea la salida).
@@ -671,11 +661,11 @@ function conectar(form, etapa, siguiente){
     const btn = form.querySelector('button[type=submit]');
     const txt = btn.textContent;
     btn.disabled = true; btn.textContent = 'Guardando…';
-    await guardar(etapa);
+    const llego = await guardar(etapa);
     if (etapa === 'contacto') guardadoContacto = true;
     btn.disabled = false; btn.textContent = txt;
     // Quien ya fue paciente no sigue al paso 2: su ficha ya tiene todo eso.
-    if (etapa === 'contacto' && window.SOLO_UN_PASO) { pintarGracias(); return; }
+    if (etapa === 'contacto' && window.SOLO_UN_PASO) { pintarGracias(llego !== false); return; }
     if (siguiente > TOTAL) pintarResultado();
     ir(siguiente);
     // Después de avanzar, así al volver retoma el paso correcto.
@@ -715,7 +705,7 @@ function ajustarSiVuelve(){
     const el = document.querySelector(sel);
     if (!el) return;
     el.hidden = vuelve;
-    el.querySelectorAll('input,select').forEach(i => { i.required = !vuelve && i.dataset.req === '1'; });
+    el.querySelectorAll('input,select').forEach(i => { i.required = !vuelve; });
   });
   const aviso = $('#aviso-vuelve');
   if (aviso) aviso.hidden = !vuelve;
@@ -787,14 +777,16 @@ pintarDificultades();
 
 /* Pantalla corta para quien ya fue paciente: no hay recomendación que darle,
    porque su plan lo define la Lic. mirando su historia. */
-function pintarGracias(){
+let RESULTADO = '';   // el resultado original: vuelve si la persona corrige y sigue como «primera vez»
+function pintarGracias(llego = true){
   const r = $('#p4') || $('#p3');
   if (!r) return;
+  RESULTADO = RESULTADO || r.innerHTML;
   r.innerHTML = `<div class="wrap"><div class="res-hero">
       <span class="et">Listo</span>
       <h2 id="r-titulo">¡Qué bueno que vuelvas!</h2>
-      <p class="lead">Ya tenemos tu historia, así que no hace falta que llenes nada más.
-      Te escribimos por WhatsApp para coordinar tu control.</p>
+      <p class="lead">${llego ? `Ya tenemos tu historia, así que no hace falta que llenes nada más.
+      Te escribimos por WhatsApp para coordinar tu control.` : `No pudimos enviar tus datos. Escríbenos por WhatsApp y coordinamos tu control.`}</p>
       <a class="btn btn-p" href="https://wa.me/51991137288" style="margin-top:1.4rem;display:inline-block">
         Escribir por WhatsApp ahora →</a>
     </div></div>`;
@@ -895,7 +887,7 @@ function recomendar(l){
     'Historia clínica completa y revisión de tus exámenes',
     presencial ? 'Evaluación de composición corporal con balanza SECA' : 'Seguimiento de medidas y avance por WhatsApp',
     'Opciones de reemplazo para cuando comes fuera',
-    l.cuando === 'Esta semana' ? 'Prioridad en la agenda de esta semana'
+    l.cuando === 'Esta semana' ? 'Te ayudamos a encontrar el turno más próximo'
       : control ? 'Control recomendado cada 2 semanas' : 'Una cita al mes para ajustar tu plan'
   ];
   // Si lo que se ofrece es un paquete, debajo va la opción de empezar con una sola cita.
@@ -904,6 +896,7 @@ function recomendar(l){
 }
 
 function pintarResultado(){
+  if (RESULTADO) { $('#p4').innerHTML = RESULTADO; RESULTADO = ''; }
   const r = recomendar(lead);
   const nombre = (lead.nombre || '').split(' ')[0];
   $('#r-titulo').textContent = nombre ? `${nombre}, tu perfil es: ${r.perfil}` : `Tu perfil es: ${r.perfil}`;

@@ -87,7 +87,7 @@
       <label for="email">Tu correo</label>
       <input id="email" name="email" type="email" required autocomplete="email"
              inputmode="email" placeholder="tucorreo@correo.com">
-      <span class="err">Revisa tu correo — ahí te llegan las recetas.</span>
+      <span class="err">Revisa tu correo.</span>
     </div>
     <div class="campo">
       <label for="whatsapp">Tu WhatsApp</label>
@@ -152,10 +152,11 @@ const CRM = 'https://primary-production-9caaf.up.railway.app/webhook/captacion-v
 const $ = s => document.querySelector(s);
 
 function normalizarTel(v){
+  const ext = /^\s*(\+|00)/.test(String(v || ''));
   const d = String(v || '').replace(/\D/g, '').replace(/^0+/, '');
   if (/^9\d{8}$/.test(d)) return '+51' + d;
   if (/^519\d{8}$/.test(d)) return '+' + d;
-  return d.length >= 8 && d.length <= 15 ? '+' + d : null;
+  return ext && !/^51/.test(d) && d.length >= 8 && d.length <= 15 ? '+' + d : null;
 }
 const correoOk = v => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(v || '').trim());
 
